@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Қазақстан Тарихы — AI Платформасы</title>
+  <style>
+    :root{
+      --green:#009b4e;
+      --dark:#22303b;
+      --card:#fff;
+      --muted:#9aa4a6;
+      --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#f7f6f1 0%, #f3efe6 100%);
+      color: var(--dark);
+      -webkit-font-smoothing:antialiased;
+    }
+    header {
+      background: linear-gradient(135deg, #006b3f, #009b4e);
+      padding: 36px 20px;
+      text-align: center;
+      color: white;
+      font-size: 28px;
+      font-weight: 800;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+    }
+    .container{max-width:1200px;margin:28px auto;padding:20px}
+    .top-row{display:flex;gap:16px;align-items:center}
+    .search{flex:1;padding:14px 18px;border-radius:14px;border:1px solid #e6e1d7;background:white;font-size:16px}
+    .controls{display:flex;gap:10px}
+    .btn{background:var(--green);color:white;padding:10px 14px;border:none;border-radius:12px;cursor:pointer;font-weight:700}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:22px}
+    .card{background:var(--card);padding:20px;border-radius:16px;box-shadow:0 6px 18px rgba(34,48,59,0.06);cursor:pointer;transition:transform .22s,box-shadow .22s}
+    .card:hover{transform:translateY(-8px);box-shadow:0 12px 30px rgba(34,48,59,0.08)}
+    .card h3{margin:0 0 8px;font-size:18px;color:var(--dark)}
+    .card p{margin:0;color:var(--muted);font-size:14px}
+
+    #content{display:none;margin-top:22px}
+    .page{background:white;padding:26px;border-radius:16px;box-shadow:0 8px 28px rgba(34,48,59,0.06)}
+    .page h2{color:var(--green);margin:0 0 8px}
+    .images{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+    img{width:100%;border-radius:12px}
+
+    .quiz{margin-top:18px;padding:16px;background:linear-gradient(180deg,#fffdfa,#fbfaf6);border-radius:12px}
+    .quiz p{margin:8px 0}
+    .quiz input{width:100%;padding:10px;border-radius:10px;border:1px solid #e8e4d7}
+    .quiz .check{margin-top:12px}
+
+    /* chatbot */
+    #bot-toggle{position:fixed;right:22px;bottom:22px;background:var(--green);color:white;padding:14px 16px;border-radius:999px;border:none;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.18);font-weight:800}
+    #bot{position:fixed;right:22px;bottom:86px;width:360px;max-width:calc(100% - 48px);background:white;border-radius:14px;box-shadow:0 18px 40px rgba(34,48,59,0.16);display:none;overflow:hidden}
+    #bot header{background:var(--green);color:white;padding:12px 14px;font-weight:700}
+    #bot .messages{height:300px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+    .msg{background:#f1f5f4;padding:10px;border-radius:10px;max-width:80%}
+    .msg.user{align-self:flex-end;background:var(--green);color:white}
+    #bot .input{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}
+    #bot textarea{flex:1;padding:10px;border-radius:10px;border:1px solid #e6e1d7}
+    #small-note{font-size:12px;color:var(--muted);margin-top:8px}
+
+    @media (max-width:640px){.images{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>🇰🇿 Қазақстан Тарихы — платформасы</header>
+  <div class="container">
+    <div class="top-row">
+      <input id="q" class="search" placeholder="Іздеу: Моңғол, Қасым, Жоңғар...">
+      <div class="controls">
+        <button class="btn" id="showAll">Барлығын көрсету</button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid"></div>
+
+    <div id="content"></div>
+
+    <div id="small-note">Әр тақырыпқа 3 тест сұрақ — жауапты енгізіп "Тексеру" басыңыз.</div>
+  </div>
+
+  <button id="bot-toggle">AI Чатбот</button>
+  <div id="bot">
+    <header>AI Көмекші — Тарих сұрақтары</header>
+    <div class="messages" id="messages"></div>
+    <div class="input">
+      <textarea id="bot-input" rows="2" placeholder="Сұрақ қой... (мысалы: 'Қасым хан қандай жеңістерге жетті?')"></textarea>
+      <button class="btn" id="send">Жіберу</button>
+    </div>
+  </div>
+
+<script>
+// Topics data (readable titles + 3 test questions each)
+const TOPICS = [
+  {id:'mongol', title:'Моңғол шапқыншылығы', desc:'XIII ғ. Шыңғыс хан мен оның ұрпақтарының жорықтары.',
+    text:`Шыңғыс хан Қазақстан мен Орта Азияға жорықты Жетісу арқылы жүргізбекші болды. Өз басының жауы болған найманның ханы Күшлік ханды талқандап, бай қалалары бар Жетісуды өзіне қарату үшін оған Жебе ноян бастаған әскер жіберді.Жетісуды Шыңғыс хан көп қарсылықсыз басып алды. Оны бағындырғаннан кейін Шыңғыс ханның Мәуереннахрға, сол кезде Орта Азияны билеп отырған Хорезм мемлекетіне қарсы жол ашылды. 150 мың адамдық қол Орта Азияны бағындыруға аттанды. моңғолдар Отырарға таяп келгенде моңғолдардың басшысы Шағатай мен Үгедей бастапан бірнеше түменді қаланы қоршау үшін қалдырып, әскерлердің Жошы бастапан басқа тағы бір шоғыры Сыр бойымен төмен бағыттады.`,
+    imgs:['shengisxan.jpeg','тарих.jpg'],
+    quiz:[
+      {q:'Шыңғыс ханның батысқа жасаған жорығы қай ғасырда болды?', a:'xiii'},
+      {q:'Моңғол шапқыншылығының негізгі нәтижесі қандай?', a:'жерді жаулап алу'},
+      {q:'Жошының ордасы қай өзен алқабында болды?', a:'ертіс'}
+    ]},
+  {id:'kazakh', title:'Қазақ хандығының құрылуы', desc:'Керей мен Жәнібек хандар бастаған мемлекеттің қалыптасуы.',
+    text:`Қазақ хандығы - Қазақстан аумағында бұрын болған мемлекеттік құрылымдардың мұрагері, этникалық процестермен байланысты әлеуметтік қатынастардың өзгерістер мен экономикалық даму нәтижесі. 1457 жылдың күзінде Әбілқайыр хан Сығанақ түбінде қалмақтардан жеңілгеннен кейін, Керей мен Жәнібек сұлтандар қол астындағы ру-тайпалармен Шу өңіріне келіп қоныстанып, Қазақ хандығының негізін салады. Мұхаммед Хайдар Дулатидің «Тарихи Рашиди» кітабында Қазақ хандығының құрылған жері - Шу бойы мен Қозыбасы деп айтылады. 1458 жылдың көктемінде Керейді ақ киізге көтеріп хан сайлайды. Әбілқайыр ханға наразы сұлтандар, әмірлер, ру-тайпа басылары Керей мен Жәнібекке келіп қосылады. Аз уақыттың ішінде халықтың саны 200 мыңнан асып түседі. Қазақ хандығының құрылуы осыған дейін бүкіл Қазақстан аумағында болған әлеуметтік-экономикалық және этно саяси процестердің заңды қорытындысы еді.
+    Қазақтың алғашқы ханы болып Керей жарияланды (1458-1473 жж.). Одан кейін қазақ ханы болып Жәнібек сайланды (1473-1480 жж.). Бұлардың тұсында Жетісу халқы, 1462 жылы Моғолстан ханы Есенбұға хан өлгеннен кейін ондағы тартыстың күшеюіне байланысты, өзара ынтымақтықты нығайтуға үлес қосты. Әбілхайыр хандығынан көшіп келушілер Жәнібек пен Керейдің қазақ хандығын күшейте түсті. Едәуір әскери күш жинаған және Жетісуда берік қорғанысы бар Жәнібек пен Керей, Жошы әулетінен шыққан сұлтандардың Шығыс Дешті Қыпшақты билеу жолындағы күресіне қосылды. Бұл күрес 1468 ж. Әбілхайыр өлгеннен кейін қайтадан өршіді. Қазақ хандарының басты жаулары Әбілхайырдың мұрагерлері- оның ұлы Шайх -хайдар мен немерелері Мұхамед Шайбани мен Махмұд сұлтан болды.`,
+    imgs:['kerei.jpeg','flag.png'],
+    quiz:[
+      {q:'Қазақ хандығының дәстүрлі құрылуы қай ғасырда басталды?', a:'xv'},
+      {q:'Қазақ хандығының алғашқы хандарының бірі кім болды?', a:'керей'},
+      {q:'Қазақ хандығының қалыптасу себебі неге байланысты?', a:'көшпенділерді біріктіру'}
+    ]},
+  {id:'zhongar', title:'Жоңғар шапқыншылығы', desc:'XVIII ғ. жоңғар шапқыншылығы және Ақтабан шұбырынды.',
+    text:`Жау әскерлерінің сан жағынан тым басым болғанына қарамай, қазақ жауынгерлері кескілескен ұрыс салып, қатты қарсылық көрсетті. Жау қолына ешкімнің де берілгісі келмеді. Әр қазақ өзімнің туған жерімді, туған-туыстарым мен жақындарымды жауыз дұшпаннан қорғауға міндеттімін деп ұқты. Қазақ жауынгерлері шегіне түсіп, қорғаныс соғыстарын жүргізді. Олар әйелдерді, балаларды, карттарды жаудың өкшелеп қууынан құтқару үшін қырғын соғыс салды. Ташкент қаласының тұрғындары қазақ әскери жасақтарының басшылығымен қаланы жаудан бір ай бойы дерлік қорғады. Жоңғарлар Ташкенттен кейін Сайрам, Түркістан сияқты басқа да қалаларды басып алды. Жаудың жойқын соғыс қимылдарын жүргізуі нәтижесінде Қазақстанның шөлді және таулы аймақтарынан өзге бүкіл аумағы іс жүзінде жоңғарлардың қолына қарады. Салыстырмалы түрде алғанда Қазақстанның батысындағы алыс аймақтар ғана аман қалды.</p>
+              <p>Бұл кезең (1723-1727 жылдар) қазақ тарихында «Ақтабан шұбырынды, Алқакөл сұлама» деген атпен аталады. Оның қазақ халқына тигізген зардабы — қайғы-қасіреті, аштығы мен қайыршылық халге душар етуі өте-мөте ауыр болды. Мың-мындаған адам қырылды немесе тұтқын ретінде айдалып кетті. Жүздеген, мындаған ауыл қатты күйзеліске ұшырады, мал-мүлік талан-таражға түсті, бір кезде гүлденіп тұрған қалалар жау қолында қалып, аяусыз қиратылды. Қазақтар қырғыннан аман қалу үшін елдің батыс аймақтарына қарай жылжып, Жайық бойына дейін жетті. Қазақтардың жаппай қоныс аударуы Ресей империясын және оның қол астындағыларды - башқұрттар мен қалмақтарды едәуір мазасыздандырды. Патша үкіметі өзіне бодан болған халықтарды қорғау үшін бірқатар кешенді шаралар қабылдады: шекара күзеті күшейтілді, Орал аймағында жаңадан әскери бекіністер салу шаралары қолға алынды. Қазақтардың едәуір бөлігі Орта Азия мемлекетінің аумағына қарай ойысты. Мәселен, Сырдария өзенінен өтіп кеткен Орта жүз руларын
+ың көпшілігі Самарқанд қаласының төңірегіне, ал Кіші жүз қазақтарының едәуір бөлігі Хиуа мен Бұхар хандықтарына көшіп кетті. Қазақтар басынан кешірген сол бір орасан ауыр қайғы-қасіреттің символы «Елім-ай» атты зарлы жыр болды.`,
+    imgs:['karsak.jpg','aqtaban.jpg'],
+    quiz:[
+      {q:'Ақтабан шұбырынды қай кезеңде болды?', a:'1723'},
+      {q:'Жоңғар шапқыншылығының негізгі зардабы неде?', a:'қоныс аудару'},
+      {q:'Аңырақай шайқасы қай жылы болды?', a:'1729'}
+    ]},
+  {id:'russian', title:'Ресей патшалығы кезеңі', desc:'Қазақстанның Ресей империясымен байланысы XVIII — XIX ғғ.',
+    text:`1731 жылдың аяғында Әбілқайыр және
+Бөгенбай батыр өздерінің елшілерін Орта Жүзге жіберіп, Семеке ханға, егер Ресей
+бодандығын қабылдаса орыс әскерлерінің көмегімен өңірде қауіпсіздікті
+қамтамасыз ететіндігі жөнінде уәде берді. Семеке Әбілхайырдың ұсынысын
+қабылдады. 1732 жылы Орта жүздің кейбір бөліктері Ресей құрамына формальды
+түрде кірді. Алдағы оқиға көрсеткендей, Семеке Ресей империясымен келісімшартты
+сақтамауға тырысты: ресей бодандығындағы башқұрттарға шабуыл жасады. Жоңғар
+шабуылшыларының қаупі Орта жүздің беделді феодалдарын Ресейге олады өзінің
+құрамына алу туралы қайта жүгінуге оятты. Анна Иоанновнаның 1734 жылғы 10
+маусымдағы грамотасымен Семекенің және оның сыбайластарының өтініші
+қанағаттандырылды. 
+
+1732 жылы 24 қарашада Тевкелев өз
+міндетін аяқтап, Найзакескеннен кері жолға шықты. 1733 жылы 2 қаңтарда
+Әбілхайырдың Петербургке жіберген елшісімен Уфаға келді. Оның құрамында
+Әбілхайырдың ұлы сұлтан Ералы, ханның немере інісі сұлтан Нияз, старшиналар
+Шандыбай, Мырза Құдай-Назар, Мырзагелді батыр және т.б. болды. Петербургтегі
+келіссөздің нәтижесінде  Кіші Жүздің
+Ресей бодандығына кіруі ресми ресімделді.`,
+    imgs:['anna.jpg','resei.jpg'],
+    quiz:[
+      {q:'Кіші жүз Ресей бодандығын қабылдаған жыл?', a:'1731'},
+      {q:'Бұл кезеңде қазақтар неге көбірек жүгінді?', a:'қорғаныс'},
+      {q:'Ресеймен байланыстың пайдасы неде?', a:'әскери көмек'}
+    ]},
+  {id:'ussr', title:'Кеңес үкіметі кезеңі', desc:'1920-шы жылдардан бастап болатын әлеуметтік және экономикалық өзгерістер.',
+    text:`Кеңес үкіметі, немесе Кеңестер билігі – бұрынғы Ресей империясында (1917 жылдың 1 қыркүйегінен Ресей Республикасы) Уақытша үкімет қарулы күшпен құлатылған Қазан төңкерісінен кейін орнатылған билік жүйесінің атауы; кейде “Кеңес үкіметі” ұғымы Кеңес Одағындағы жалпы билік жүйесінің атауы ретінде де қолданылады. “Кеңес” (орыс тілінде Совет) сөзі алғаш рет төңкерісшіл жұмысшы табының сайланбалы жетекші органы – Жұмысшы депутаттары кеңесі түрінде 1905 – 07 жылғы бірінші орыс революциясы барысында пайда болған.
+    Екінші ашаршылық 1930 — 33 жылы болды. Оның себебі — Қазақстанда жүргізілген сталиндік-голощекиндік реформа, содан туындаған шаруалардың жекеменшігін тәркілеу мен жою, бас көтертпес ет, астық т.б. ауыл шаруашылығы өнімдері салықтары, көшпелі және жартылай көшпелі Қазақ шаруаларын жаппай және күшпен отырықшыландыру науқандары болып табылады.`,
+    imgs:['holodomor.jpg','repression.jpg'],
+    quiz:[
+      {q:'Ашаршылық ең ауыр болған жылдар?', a:'1932'},
+      {q:'Кеңес кезеңінде не өзгерді?', a:'отырықтандыру'},
+      {q:'Алаш қайраткерлеріне не болды?', a:'репрессия'}
+    ]},
+  {id:'indep', title:'Тәуелсіз Қазақстан', desc:'1991 жылдан бастап тәуелсіздік және оның даму кезеңдері.',
+    text:`1991 жылы 16 желтоқсанда Қазақстан ресми түрде тәуелсіз мемлекет ретінде жарияланды. Елде жаңа экономикалық реформалар, халықаралық қатынастар және даму стратегиялары қабылданды,
+    КСРО ыдыраған кезде Қазақстан үлкен ядролық әлеуетке ие болды — өз қуаты бойынша әлемде төртінші. Алайда ел бүкіл әлемде бейбітшілік үшін ядролық бомбадан бас тартты[1].
+Қазақстанның Тәуелсіздігін ресми түрде ең алғаш болып мұхиттың арғы жағында жатқан Америка Құрама Штаттары мойындады, екінші болып айдаһардай айбарлы Қытай, сонан соң Ұлыбритания мойындады. Оның артынан Моңғолия, Франция, Жапония, Оңтүстік Корея және Иран Ислам мемлекеті мойындады. Иран — Қазақстанның тәуелсіздігін мойындаған алғашқы мұсылман мемлекеті. Ал «Тәуелсіздігімізді ең алғаш болып бауырлас Түркия мемлекеті мойындады» деген сөздің ақиқат еместігін білгеніміз жөн. Түркия алғаш болып Қазақстанда өз елшілін ашты, бірақ тәуелсіздігімізді мойындауда он жетінші болды.
+`,
+    imgs:['tauelsiz.jpg','karta.jpeg'],
+    quiz:[
+      {q:'Қазақстан тәуелсіздігін қай жылы алды?', a:'1991'},
+      {q:'Тәуелсіздік декларациясы қай айда болды?', a:'желтоқсан'},
+      {q:'Тәуелсіздіктен кейінгі басты міндет?', a:'экономикалық реформалар'}
+    ]}
+];
+
+const grid = document.getElementById('grid');
+function renderGrid(list){
+  grid.innerHTML = '';
+  list.forEach(t=>{
+    const card = document.createElement('div');
+    card.className='card';
+    card.innerHTML = `<h3>${t.title}</h3><p>${t.desc}</p>`;
+    card.onclick = ()=>openTopic(t.id);
+    grid.appendChild(card);
+  });
+}
+renderGrid(TOPICS);
+
+// Search
+document.getElementById('q').addEventListener('input',(e)=>{
+  const v = e.target.value.toLowerCase();
+  const filtered = TOPICS.filter(t=>t.title.toLowerCase().includes(v) || t.desc.toLowerCase().includes(v));
+  renderGrid(filtered);
+});
+
+// Show all
+document.getElementById('showAll').onclick = ()=>{renderGrid(TOPICS);document.getElementById('q').value='';}
+
+// Open topic page
+function openTopic(id){
+  const t = TOPICS.find(x=>x.id===id);
+  document.getElementById('content').style.display='block';
+  document.getElementById('content').innerHTML = `
+    <div class="page">
+      <button class="btn" onclick="document.getElementById('content').style.display='none'">← Артқа</button>
+      <h2>${t.title}</h2>
+      <p>${t.text}</p>
+      <div class="images">${t.imgs.map(src=>`<img src="${src}" alt="${t.title}">`).join('')}</div>
+
+      <div class="quiz">
+        <h3>Тест — ${t.title}</h3>
+        ${t.quiz.map((qq,i)=>`<div class="q-block"><p>${i+1}. ${qq.q}</p><input id="ans-${id}-${i}" placeholder="Жауабыңды жаз..."></div>`).join('')}
+        <div class="check"><button class="btn" onclick="checkQuiz('${id}')">Тексеру</button> <span id="quiz-result-${id}" style="margin-left:12px;font-weight:700"></span></div>
+      </div>
+    </div>
+  `;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function normalize(s){return (s||'').toString().toLowerCase().trim();}
+function checkQuiz(id){
+  const t = TOPICS.find(x=>x.id===id);
+  let wrong = 0; let details = [];
+  t.quiz.forEach((qq,i)=>{
+    const el = document.getElementById(`ans-${id}-${i}`);
+    const user = normalize(el.value);
+    const correct = normalize(qq.a);
+    // simple fuzzy checks: allow numeric year vs text
+    if(user === correct || (Number(user) && String(Number(user))===String(Number(correct)))){
+      el.style.borderColor = '#cfeadf';
+    } else {
+      wrong++; el.style.borderColor = '#f4c6c6'; details.push({i, user, correct});
+    }
+  });
+  const resEl = document.getElementById(`quiz-result-${id}`);
+  if(wrong===0) resEl.innerHTML = '✔ Барлығы дұрыс!';
+  else resEl.innerHTML = `❌ ${wrong} қате бар`;
+}
+
+// Chatbot (client-side fallback + server call if endpoint exists)
+const botToggle = document.getElementById('bot-toggle');
+const bot = document.getElementById('bot');
+const messages = document.getElementById('messages');
+const botInput = document.getElementById('bot-input');
+const sendBtn = document.getElementById('send');
+
+botToggle.addEventListener('click',()=>{bot.style.display = bot.style.display==='block'?'none':'block';});
+
+function addMsg(text,from='bot'){
+  const d = document.createElement('div'); d.className = 'msg '+(from==='user'?'user':''); d.innerText = text; messages.appendChild(d); messages.scrollTop = messages.scrollHeight;
+}
+
+sendBtn.addEventListener('click',async()=>{
+  const q = botInput.value.trim(); if(!q) return;
+  addMsg(q,'user'); botInput.value=''; addMsg('Жауап дайындалып жатыр...', 'bot');
+
+  // try serverless endpoint
+  try{
+    const res = await fetch('/.netlify/functions/ask',{method:'POST',body:JSON.stringify({question:q})});
+    if(res.ok){
+      const j = await res.json(); messages.removeChild(messages.lastChild); addMsg(j.reply||'Кешіріңіз, жауап табылмады.');
+      return;
+    }
+  }catch(e){/* ignore, fallback below */}
+
+  // fallback: simple rule-based answers
+  messages.removeChild(messages.lastChild);
+  const low = q.toLowerCase();
+  if(low.includes('қасым') || low.includes('қасым хан')) addMsg('Қасым хан — XVI ғ. қазақ ханы, ол заңдар енгізіп, мемлекет жүйесін нығайтты.');
+  else if(low.includes('жоңғар') || low.includes('ақтабан')) addMsg('Жоңғар шапқыншылығы XVIII ғ. қазақ халқын ауыр жылдарға ұшыратты: ашаршылық пен қоныс аударуды тудырды.');
+  else if(low.includes('моңғол')) addMsg('Моңғол шапқыншылығы XIII ғ. болған. Шыңғыс хан мен ұрпақтарының жорықтары туралы сұрақтарыңыз болса нақтылаңыз.');
+  else addMsg('Керемет сұрақ! Қазіргі нұсқада толық жауап алу үшін серверлік чатбот қажет. Бірақ мен қысқаша мәлімет бере аламын — нақты не білгіңіз келеді?');
+});
+
+// Allow Enter to send
+botInput.addEventListener('keydown',(e)=>{if(e.key==='Enter' && !e.shiftKey){e.preventDefault(); sendBtn.click();}})
+
+</script>
+</body>
+</html>
